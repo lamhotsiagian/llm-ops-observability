@@ -140,8 +140,8 @@ ollama pull nomic-embed-text:latest
 ### Step 2: Configure Environment Variables
 Create or verify `.env` file in the root directory:
 ```env
-LANGFUSE_PUBLIC_KEY=pk-lf-a4da3f20-be64-4480-b19f-3d7aefeb6198
-LANGFUSE_SECRET_KEY=sk-lf-5f4fedf9-6ff3-4cf8-9ccc-63d27043fba6
+LANGFUSE_PUBLIC_KEY=
+LANGFUSE_SECRET_KEY=
 LANGFUSE_HOST=https://us.cloud.langfuse.com
 
 OPENLLMETRY_ENABLED=true

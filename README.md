@@ -1,6 +1,6 @@
-# Multi-Tenant Enterprise FDE System RAG Platform
+# Multi-Tenant Enterprise LLM Observability & RAG Platform
 
-An end-to-end, self-hosted, multi-tenant enterprise RAG application demonstrating production-grade document processing, hybrid retrieval, agentic workflows, long-term memory, real-time streaming, layered guardrails, and automated response evaluation — operating 100% locally without external paid APIs.
+An end-to-end, enterprise-grade RAG and LLMOps observability platform featuring **DeepEval** for LLM response evaluations, **OpenLLMetry (Traceloop)** for OpenTelemetry trace portability, **Langfuse** for full trace visualization, hybrid retrieval, agentic workflows, real-time streaming, and interactive dashboard analytics.
 
 ---
 
@@ -9,7 +9,7 @@ An end-to-end, self-hosted, multi-tenant enterprise RAG application demonstratin
 ```text
                                   User Browser / Client
                                             │
-                                 Next.js 14 Dashboard
+                                Next.js 15 Dashboard
                              (fde_system_rag_frontend:3000)
                                             │
                                JWT Bearer & Tenant Context
@@ -19,9 +19,9 @@ An end-to-end, self-hosted, multi-tenant enterprise RAG application demonstratin
                                             │
         ┌───────────────────────────────────┼───────────────────────────────────┐
         │                                   │                                   │
- 🛡️ 10 Layer Guardrails           🤖 LangGraph Agent Loop           📂 Document Ingestion
-(Input, Budget, Policy,           (Planner ➔ Retrieve ➔ Eval          (7 Extractors, 5 Chunkers,
- Fail-Open Fallbacks)              ➔ Tool ➔ Answer ➔ Reflection)       ARQ + Redis Queue)
+ 📊 DeepEval Framework           🤖 LangGraph Agent Loop           📡 OpenLLMetry & Langfuse
+(Faithfulness, Relevancy,       (Planner ➔ Retrieve ➔ Tool        (OpenTelemetry Portability,
+ Context Metrics Engine)         ➔ Answer ➔ Stream)                 Langfuse US Cloud Tracing)
         │                                   │                                   │
         └───────────────────────────────────┼───────────────────────────────────┘
                                             │
@@ -36,168 +36,92 @@ An end-to-end, self-hosted, multi-tenant enterprise RAG application demonstratin
                     (nomic-embed-text:latest & llama3.2:1b)
 ```
 
-### 🔄 Detailed End-to-End Execution Flow
-
-```text
-[1. User Action] ──► Login / Authenticate (JWT Bearer Token)
-         │
-[2. Chat Request] ──► POST /api/v1/chat/{thread_id}
-         │
-[3. Guardrail Check] ──► Input Sanitizer ➔ PII Detector ➔ Topic Boundary ➔ Token Budget
-         │
-[4. Agent Execution] ──► Planner Node (Step Breakdown)
-         │                      │
-         │               Hybrid Retrieval (BM25 + Vector pgvector)
-         │                      │
-         │               Reciprocal Rank Fusion (RRF) & llama3.2:1b Reranker
-         │                      │
-         │               Evaluation Node ──(Need Tool?)──► Tool Execution (SQL/Calc/REST/GH)
-         │                      │                                 │
-         │                      └─────────────────────────────────┘
-         │
-[5. Answer Synthesis] ──► Answer Node (Grounding & Citation Injection)
-         │
-[6. Output Verification] ──► Reflection Node ➔ PII Redaction ➔ Faithfulness Check
-         │
-[7. Memory Update] ──► Memory Update Node (Updates Long-Term Preference Store)
-         │
-[8. Real-Time Stream] ──► NDJSON Chunk Stream ──► Next.js Chat Thread UI Render
-```
-
 ---
 
 ## ⚡ Tech Stack
 
-| Layer | Technology |
+| Component | Technology |
 | :--- | :--- |
-| **LLM** | `llama3.2:1b` (via local Ollama) |
-| **Embedding** | `nomic-embed-text:latest` (via local Ollama, 768-dim) |
-| **LLM Serving** | Ollama |
-| **Backend API** | FastAPI (Python 3.11/3.13, Uvicorn, Pydantic v2) |
-| **Frontend** | Next.js (App Router, React 19, TypeScript, Tailwind CSS) |
+| **LLM Model** | `llama3.2:1b` (served locally via Ollama) |
+| **Embedding Model** | `nomic-embed-text:latest` (served locally via Ollama, 768-dim) |
+| **Backend API** | FastAPI (Python 3.12/3.13, Uvicorn, Pydantic v2) |
+| **Frontend UI** | Next.js 15 (App Router, React 19, TypeScript, Vanilla CSS) |
 | **Vector & Primary DB** | PostgreSQL 16 + `pgvector` |
-| **Agent Framework** | LangGraph (StateGraph + MemorySaver / Postgres Checkpointer) |
-| **OTel Instrumentation** | OpenLLMetry (Traceloop OpenTelemetry SDK for trace portability) |
-| **Response Evaluation** | DeepEval (Confident AI unit testing & RAG metrics framework) |
+| **Agent Framework** | LangGraph (StateGraph + MemorySaver checkpointer) |
+| **Observability Tracing** | **Langfuse v4+** (`https://us.cloud.langfuse.com` export, metadata & session attribution) |
+| **OTel Instrumentation** | **OpenLLMetry** (Traceloop OpenTelemetry SDK for trace portability) |
+| **LLM Evaluation** | **DeepEval** (Confident AI evaluation metrics: Faithfulness, Relevancy, Contextual Relevance) |
 | **Task Queue & Cache** | Redis 7 + ARQ (Async Redis Queue) |
-| **Streaming** | WebSockets & Server-Sent Events (SSE) NDJSON |
+| **Streaming Protocol** | Server-Sent Events (SSE) NDJSON Stream |
 | **Containerization** | Docker & Docker Compose |
-| **Testing** | Playwright (Python E2E), pytest & DeepEval evaluation suite |
+| **Testing** | Playwright (Headed Chromium UI E2E), pytest & DeepEval evaluation suite |
 
 ---
 
-## 🚀 Core Features & Component Deep-Dive
+## 🚀 Key Platform Capabilities
 
-### 1. Multi-Tenant SaaS Architecture
-- Complete data isolation per organization: `Tenant → Users → Projects → Documents → Embeddings → Chat History → Memory → Analytics`.
-- Enforced `tenant_id` foreign key isolation across all database queries.
-- Role-Based Access Control (`RBAC`) via `RoleChecker` dependency supporting:
-  - **Admin**: Full platform control.
-  - **Tenant Admin**: Management of tenant users & documents.
-  - **Member**: Standard read/write access.
-  - **Viewer**: Read-only document & chat view.
+### 1. Langfuse Observability & Tracing Best Practices (`app/chat/tracing.py`)
+- Full trace visibility integrated across LangChain/LangGraph agent execution loops.
+- **User & Session Attribution**: Attaches `langfuse_user_id` and `langfuse_session_id` (`thread_id`) via `RunnableConfig(metadata={...})`.
+- **Feature Tagging**: Adds tags (`["rag-chat", "langgraph-agent"]`) to filter traces by feature.
+- **Queue Flushing**: Automatic `flush_langfuse()` execution in streaming handlers.
+- Configured out-of-the-box for **Langfuse US Cloud** (`https://us.cloud.langfuse.com`).
 
-### 2. Enterprise Document Ingestion Pipeline (`app/ingestion/`)
-- Supports asynchronous non-blocking file uploads across 7 formats:
-  - **PDF** (`pypdf`)
-  - **DOCX** (`docx2txt`)
-  - **TXT** (Plain text)
-  - **Markdown** (`markdown`)
-  - **HTML** (`beautifulsoup4`)
-  - **CSV** (Standard CSV parser)
-  - **Excel** (`openpyxl`)
-- Background worker execution via Redis & ARQ queue (`process_document_task`).
+### 2. DeepEval Response Evaluation (`app/evaluation/`)
+- Automated response quality testing using DeepEval metrics:
+  - **FaithfulnessMetric**: Verifies that LLM answers do not contain hallucinations relative to retrieved context.
+  - **AnswerRelevancyMetric**: Measures how directly the LLM answer addresses the user prompt.
+  - **ContextualRelevanceMetric**: Evaluates the precision of retrieved context chunks.
+- Interactive **DeepEval Dashboard** (`/evaluations`) for live evaluation testing.
 
-### 3. 5 Chunking Strategies (`app/chunking/`)
-Modular strategy selector via `get_chunker()` factory:
-1. **Recursive**: Character-based chunking with configurable overlap (`RecursiveCharacterTextSplitter`).
-2. **Semantic**: Sentence boundary detection keeping text logically coherent.
-3. **Parent-Document**: Dual-level parent/child splitting linked via metadata `parent_id`.
-4. **Markdown-aware**: Preserves header boundaries, list items, and code blocks (`MarkdownTextSplitter`).
-5. **Sliding Window**: Step-based sliding window over raw text.
+### 3. OpenLLMetry Telemetry Portability (`app/monitoring/openllmetry.py`)
+- Standardized OpenTelemetry tracing powered by the Traceloop SDK.
+- Export traces to any OTLP-compliant collector (Traceloop, Datadog, Honeycomb, Dynatrace).
+- Status monitor exposed via `/api/v1/monitoring/telemetry/status` and **OpenLLMetry Telemetry Dashboard** (`/telemetry`).
 
-### 4. Hybrid Retrieval & Reranker Engine (`app/retrieval/` & `app/reranker/`)
-Combines multiple search techniques for superior retrieval quality:
-- **BM25 Search**: Native PostgreSQL full-text search (`tsvector` & `ts_rank`).
+### 4. Hybrid Retrieval & Reranker Engine (`app/retrieval/`)
+- **BM25 Search**: PostgreSQL `tsvector` and `ts_rank` keyword matching.
 - **Vector Search**: Cosine similarity via `pgvector`.
-- **Reciprocal Rank Fusion (RRF)**: Merges BM25 and vector rank positions.
-- **Local Reranker**: Cross-encoder relevance scoring using `llama3.2:1b`.
+- **Reciprocal Rank Fusion (RRF)**: Merges BM25 and vector rank ordering.
 
-### 5. LangGraph Agent Loop (`app/agents/`)
-Full 7-step autonomous agent lifecycle:
-```text
-Question ➔ Planner ➔ Retrieve ➔ Evaluate ➔ Call Tool ➔ Answer ➔ Reflection ➔ Memory Update
-```
-- **Planner Node**: Generates multi-step task breakdown.
-- **Retrieve Node**: Calls `HybridRetriever`.
-- **Evaluate Node**: Assesses doc relevance vs tool requirement.
-- **Tool Node**: Executes requested tool.
-- **Answer Node**: Compiles response.
-- **Reflection Node**: Verifies answer faithfulness.
-- **Memory Node**: Updates long-term user memory bank.
-
-### 6. The 9 Enterprise Tools (`app/tools/`)
-1. **Calculator** (`calculator.py`): Safe mathematical expression evaluation.
-2. **Weather** (`weather.py`): Live weather lookup via Open-Meteo API.
-3. **SQL** (`sql.py`): Read-only SELECT query engine against PostgreSQL.
-4. **Filesystem** (`filesystem.py`): Workspace directory & file reader.
-5. **GitHub** (`github_tool.py`): Repository info, releases, and commits fetcher.
-6. **REST API** (`rest_api.py`): Generic HTTP client requests.
-7. **Python** (`python_repl.py`): Sandboxed Python execution.
-8. **Email** (`email_tool.py`): Email drafting & dispatching.
-9. **Calendar** (`calendar_tool.py`): Schedule & event management.
-
-### 7. Layered Guardrails (`app/guardrails/`)
-- **Input Guardrails**: Prompt injection detection, SQL injection blocking, XSS HTML tag sanitization.
-- **Output Guardrails**: PII redaction (SSN, credit cards, emails), toxicity filtering, JSON schema validation, and citation requirements.
-- **Fail-Open Fault Tolerance**: Optional tables fail open to ensure uninterrupted LLM answer streaming.
+### 5. Multi-Tenant Enterprise Security
+- Strict data isolation per tenant across users, chat threads, and vector document stores.
+- Role-Based Access Control (`RBAC`) protecting endpoints.
 
 ---
 
-## 📊 5 Test Sample Chat Evaluations
+## 🌐 Frontend UI Dashboard Structure
 
-The automated test suite evaluates 5 distinct test sample chat prompts to verify accuracy, response quality, and streaming stability:
+The Next.js 15 frontend provides a modern dashboard:
 
-| Sample ID | Category | Prompt Evaluated | Verification Criteria | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| **`sample_1_concept`** | Core RAG Concept | *"What is Retrieval-Augmented Generation (RAG) and how does PostgreSQL pgvector enable vector search?"* | Valid NDJSON stream, length > 400B, status 200 | ✅ PASSED |
-| **`sample_2_report`** | Document QA | *"What were the key growth drivers in the Q3 2026 performance report?"* | Valid NDJSON stream, length > 100B, status 200 | ✅ PASSED |
-| **`sample_3_metrics`** | System Metrics | *"What is the latency target and faithfulness metric in the metrics sample?"* | Valid NDJSON stream, length > 200B, status 200 | ✅ PASSED |
-| **`sample_4_architecture`**| Tech Stack | *"List the core components of the system architecture tech stack."* | Valid NDJSON stream, length > 200B, status 200 | ✅ PASSED |
-| **`sample_5_multitenancy`**| Security / Auth | *"Explain multi-tenant isolation and role-based access control (RBAC) in enterprise AI architectures."* | Valid NDJSON stream, length > 200B, status 200 | ✅ PASSED |
+- **`/chat`**: Interactive chat interface with thread history, streaming AI responses, and document uploads.
+- **`/evaluations`**: Live DeepEval testing playground with metric cards (Faithfulness, Relevancy, Contextual Relevance).
+- **`/telemetry`**: OpenLLMetry Telemetry Status Dashboard displaying trace exporter status and endpoint configurations.
 
 ---
 
-## 🧪 Automated Testing (Playwright & pytest)
+## 🧪 Testing & Verification
 
-The repository includes a visual Playwright Python End-to-End (E2E) automated testing suite (`tests/e2e/`).
-
-### Test Flow Architecture
-1. **Clean DB & Seed Initialization**: Before running, `tests/e2e/conftest.py` resets database tables and seeds demo users (`alice@example.com`, `bob@example.com`).
-2. **Authentication Flow**: Verifies JWT login and credential issuance.
-3. **Document Ingestion**: Validates async file upload and vector store indexing.
-4. **5 Chat Sample Evaluation**: Runs the 5 distinct chat sample prompts, verifying response streaming and evaluation criteria.
-5. **Browser UI Visual Automation**: Opens Chromium headed browser (`slow_mo=800`), performs live UI login, creates a thread, uploads a grounding file, and streams an AI response.
-
-### Running the E2E Test Suite
-
+### 1. Pytest Evaluation & Langfuse Tracing Suite
 ```bash
-# Execute Playwright E2E Suite in Headed Browser Mode
-PYTHONPATH=backend:. /opt/anaconda3/bin/pytest tests/e2e/ -v -s --headed
+PYTHONPATH=backend /opt/anaconda3/bin/pytest tests/evals/ -v
 ```
-
-**Test Execution Results:**
+**Output:**
 ```text
 ============================= test session starts ==============================
-platform darwin -- Python 3.13.9, pytest-8.4.2, pluggy-1.5.0
+tests/evals/test_chat_langfuse_tracing.py::test_langfuse_callback_handler_initialization PASSED [ 25%]
+tests/evals/test_chat_langfuse_tracing.py::test_chat_stream_attaches_langfuse_tracing PASSED [ 50%]
+tests/evals/test_deepeval_suite.py::test_deepeval_evaluation_suite PASSED [ 75%]
+tests/evals/test_deepeval_suite.py::test_deepeval_hallucination_detection PASSED [100%]
 
-tests/e2e/test_e2e_workflow.py::test_api_login_workflow PASSED           [ 25%]
-tests/e2e/test_e2e_workflow.py::test_document_ingestion_pipeline PASSED  [ 50%]
-tests/e2e/test_e2e_workflow.py::test_chat_interaction_workflow PASSED    [ 75%]
-tests/e2e/test_e2e_workflow.py::test_playwright_ui_login_and_chat PASSED [100%]
-
-============================== 4 passed in 44.98s ==============================
+============================== 4 passed in 7.85s ===============================
 ```
+
+### 2. Headed Playwright E2E UI Test
+```bash
+PYTHONPATH=llm-ops-observability/backend:llm-ops-observability /opt/anaconda3/bin/pytest llm-ops-observability/tests/e2e/test_playwright_ui.py -v -p no:conftest
+```
+Runs a visual Chromium browser test (`headless=False`) executing login, navigation, new thread creation, and streaming chat assertions.
 
 ---
 
@@ -205,60 +129,55 @@ tests/e2e/test_e2e_workflow.py::test_playwright_ui_login_and_chat PASSED [100%]
 
 ### Prerequisites
 - Docker & Docker Compose
-- Ollama installed locally (`http://localhost:11434`)
+- Local Ollama instance (`http://localhost:11434`)
 
 ### Step 1: Pull Local Models via Ollama
-
 ```bash
 ollama pull llama3.2:1b
 ollama pull nomic-embed-text:latest
 ```
 
-### Step 2: Start Infrastructure with Docker Compose
+### Step 2: Configure Environment Variables
+Create or verify `.env` file in the root directory:
+```env
+LANGFUSE_PUBLIC_KEY=pk-lf-a4da3f20-be64-4480-b19f-3d7aefeb6198
+LANGFUSE_SECRET_KEY=sk-lf-5f4fedf9-6ff3-4cf8-9ccc-63d27043fba6
+LANGFUSE_HOST=https://us.cloud.langfuse.com
 
-```bash
-docker-compose up --build
+OPENLLMETRY_ENABLED=true
+TRACELOOP_BASE_URL=https://api.traceloop.com
+
+DEEPEVAL_THRESHOLD=0.7
 ```
 
-This launches:
-- **Postgres + pgvector** on `localhost:5432`
-- **Redis** on `localhost:6379`
-- **FastAPI Backend** on `http://localhost:8000`
-- **Next.js Frontend** on `http://localhost:3000`
+### Step 3: Start Infrastructure with Docker Compose
+```bash
+docker compose up -d --build
+```
 
-### Step 3: API Documentation
-Access interactive Swagger UI documentation at:
-`http://localhost:8000/api/v1/docs`
+Access the application services:
+- **Next.js Frontend**: `http://localhost:3000`
+- **FastAPI OpenAPI Documentation**: `http://localhost:8000/api/v1/docs`
+- **Langfuse US Cloud Dashboard**: `https://us.cloud.langfuse.com`
 
 ---
 
-## 📂 Folder Structure
+## 📂 Repository Structure
 
 ```text
 backend/
     app/
-        api/            # Health checks & system APIs
-        auth/           # JWT, login, RBAC security dependencies
-        tenant/         # Multi-tenant management
-        rag/            # High-level RAG orchestration
-        agents/         # LangGraph StateGraph nodes & graph compiler
-        memory/         # Long-term memory, cache, and context engineering
-        evaluation/     # Response latency, tokens & faithfulness scoring
-        ingestion/      # 7-format document extraction & ARQ workers
-        chunking/       # 5 Chunking strategy implementations & factory
-        embedding/      # nomic-embed-text embedding service
+        chat/           # RAG chat streaming, Langfuse tracing & session handlers
+        evaluation/     # DeepEval evaluation metrics & API endpoints
+        monitoring/     # OpenLLMetry telemetry status & metrics
+        auth/           # JWT authentication & RBAC dependencies
+        db/             # PostgreSQL 16 + pgvector models & checkpointer
+        ingestion/      # Document ingestion pipeline
         retrieval/      # BM25 + Vector + RRF hybrid retriever
-        reranker/       # llama3.2:1b local cross-encoder reranker
-        tools/          # 9 Enterprise tool suites & registry
-        guardrails/     # Input & Output security guardrails
-        monitoring/     # Admin dashboard metrics
-        analytics/      # Query analytics & trends
-        websocket/      # WebSocket & SSE streaming
-frontend/               # Next.js App Router frontend dashboard
-docker/                 # Dockerfile configurations
-tests/                  # pytest & Playwright E2E test suites
-.github/workflows/      # GitHub Actions CI pipeline
+frontend/               # Next.js 15 App Router frontend dashboard
+    src/
+        app/            # App Router pages (/chat, /evaluations, /telemetry)
+        components/     # UI components & sidebar navigation
+tests/                  # DeepEval pytest suite & Playwright E2E UI automation
+docker-compose.yml      # Multi-container orchestration
 ```
-# llm-ops-observability
-# llm-ops-observability
-# llm-ops-observability

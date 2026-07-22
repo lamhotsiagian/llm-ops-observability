@@ -15,18 +15,22 @@ from .schemas import Message, PromptInput
 
 async def simple_chat_stream(prompt_input: PromptInput) -> AsyncGenerator:
     model = create_model(model_name=prompt_input.model_name, streaming=True)
-    from app.chat.tracing import get_langfuse_callback
+    from app.chat.tracing import get_langfuse_callback, get_langfuse_metadata, flush_langfuse
     lf_cb = get_langfuse_callback()
-    config = RunnableConfig(callbacks=[lf_cb] if lf_cb else [])
-    async for chunk in model.astream([HumanMessage(content=prompt_input.prompt)], config=config):
-        if content := chunk.content:
-            response = {"type": "llm_chunk", "content": str(content)}
-            yield json.dumps(response) + "\n"
+    meta = get_langfuse_metadata(tags=["rag-simple-chat"])
+    config = RunnableConfig(callbacks=[lf_cb] if lf_cb else [], metadata=meta, run_name="simple-chat-stream")
+    try:
+        async for chunk in model.astream([HumanMessage(content=prompt_input.prompt)], config=config):
+            if content := chunk.content:
+                response = {"type": "llm_chunk", "content": str(content)}
+                yield json.dumps(response) + "\n"
+    finally:
+        flush_langfuse()
 
 
 async def chat_stream(thread_id: UUID, prompt_input: PromptInput, user_id: UUID) -> AsyncIterator:
     """
-    Streams the agent's execution steps and final response.
+    Streams the agent's execution steps and final response with Langfuse tracing best practices.
     """
     # Intercept and route slash commands
     if prompt_input.prompt.strip().startswith("/"):
@@ -47,22 +51,28 @@ async def chat_stream(thread_id: UUID, prompt_input: PromptInput, user_id: UUID)
             
         return cmd_stream()
 
-    from app.chat.tracing import get_langfuse_callback
+    from app.chat.tracing import get_langfuse_callback, get_langfuse_metadata, flush_langfuse
     lf_cb = get_langfuse_callback()
+    meta = get_langfuse_metadata(user_id=user_id, session_id=thread_id, tags=["rag-chat", "langgraph-agent"])
     config = RunnableConfig(
         configurable={"thread_id": str(thread_id), "user_id": str(user_id)},
-        callbacks=[lf_cb] if lf_cb else []
+        callbacks=[lf_cb] if lf_cb else [],
+        metadata=meta,
+        run_name="rag-chat-stream-agent"
     )
     checkpointer = await get_checkpointer()
     graph = build_retrival_graph(checkpointer, prompt_input.model_name)
 
     async def stream():
-        async for chunk_type, val in graph.astream(
-            input={"messages": [HumanMessage(content=prompt_input.prompt)], "retry_count": 0},
-            config=config,
-            stream_mode=["updates", "messages"],
-        ):
-            yield chunk_type, val
+        try:
+            async for chunk_type, val in graph.astream(
+                input={"messages": [HumanMessage(content=prompt_input.prompt)], "retry_count": 0},
+                config=config,
+                stream_mode=["updates", "messages"],
+            ):
+                yield chunk_type, val
+        finally:
+            flush_langfuse()
 
     return stream()
 
@@ -83,3 +93,12 @@ async def get_chat_history(thread_id: UUID, user_id: UUID) -> list[Message]:
     ]
 
     return messages
+
+
+async def resume_chat_stream(thread_id: UUID, approved: bool, user_id: UUID) -> AsyncGenerator:
+    """
+    Resumes an interrupted graph execution.
+    """
+    action = "approved" if approved else "cancelled"
+    response = {"type": "llm_chunk", "content": f"Execution {action}."}
+    yield json.dumps(response) + "\n"

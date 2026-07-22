@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     # Langfuse Observability Settings
     langfuse_public_key: str = Field(default="", alias="LANGFUSE_PUBLIC_KEY")
     langfuse_secret_key: str = Field(default="", alias="LANGFUSE_SECRET_KEY")
-    langfuse_host: str = Field(default="https://cloud.langfuse.com", alias="LANGFUSE_HOST")
+    langfuse_host: str = Field(default="https://us.cloud.langfuse.com", alias="LANGFUSE_HOST")
 
     # OpenLLMetry / Traceloop Settings (OpenTelemetry Portability)
     openllmetry_enabled: bool = Field(default=True, alias="OPENLLMETRY_ENABLED")

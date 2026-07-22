@@ -43,6 +43,10 @@ services:
       - POSTGRES_DATABASE=${POSTGRES_DATABASE:-fde_system_rag_db}
       - PGVECTOR_COLLECTION_NAME=${PGVECTOR_COLLECTION_NAME:-fde_system_rag_collection}
       - REDIS_URL=redis://redis:6379/0
+      # --- Langfuse Observability ---
+      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY:-}
+      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY:-}
+      - LANGFUSE_HOST=${LANGFUSE_HOST:-https://us.cloud.langfuse.com}
       # --- OpenLLMetry Telemetry (OpenTelemetry Portability) ---
       - OPENLLMETRY_ENABLED=${OPENLLMETRY_ENABLED:-true}
       - TRACELOOP_API_KEY=${TRACELOOP_API_KEY:-}

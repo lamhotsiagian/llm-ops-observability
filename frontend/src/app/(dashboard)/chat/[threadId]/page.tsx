@@ -30,6 +30,19 @@ const SLASH_COMMANDS = [
   { name: '/tenant-info', desc: 'View multi-tenant isolation context' },
 ];
 
+interface CourseProgressData {
+  completed_chapters?: (string | number)[];
+  [key: string]: unknown;
+}
+
+interface DocumentItem {
+  id: string;
+  filename: string;
+  size_bytes?: number;
+  file_size?: number;
+  [key: string]: unknown;
+}
+
 export default function ChatWindowPage() {
   const params = useParams();
   const threadId = params.threadId as string;
@@ -38,7 +51,7 @@ export default function ChatWindowPage() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [streamingContent, setStreamingContent] = useState('');
-  const [activeInterrupt, setActiveInterrupt] = useState<any | null>(null);
+  const [activeInterrupt, setActiveInterrupt] = useState<Record<string, unknown> | null>(null);
 
   const [uploading, setUploading] = useState(false);
   const [uploadNotice, setUploadNotice] = useState('');
@@ -46,14 +59,14 @@ export default function ChatWindowPage() {
 
   const [toolLogs, setToolLogs] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const [uploadedDocs, setUploadedDocs] = useState<any[]>([]);
+  const [uploadedDocs, setUploadedDocs] = useState<DocumentItem[]>([]);
 
   // Autocomplete state
   const [showAutocomplete, setShowAutocomplete] = useState(false);
   
   // Progress modal state
   const [showProgressModal, setShowProgressModal] = useState(false);
-  const [courseProgress, setCourseProgress] = useState<any>(null);
+  const [courseProgress, setCourseProgress] = useState<CourseProgressData | null>(null);
   const [loadingProgress, setLoadingProgress] = useState(false);
 
   const scrollToBottom = () => {
@@ -121,7 +134,7 @@ export default function ChatWindowPage() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ prompt: cleanCmd, model_name: 'llama3.1' }),
+        body: JSON.stringify({ prompt: cleanCmd, model_name: 'llama3.2:1b' }),
       });
 
       if (!res.ok) throw new Error('Streaming connection failed');
@@ -132,7 +145,7 @@ export default function ChatWindowPage() {
 
       let buffer = '';
       let isInterrupted = false;
-      let interruptData: any = null;
+      let interruptData: Record<string, unknown> | null = null;
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -205,7 +218,7 @@ export default function ChatWindowPage() {
 
       let buffer = '';
       let isInterrupted = false;
-      let interruptData: any = null;
+      let interruptData: Record<string, unknown> | null = null;
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -442,7 +455,7 @@ export default function ChatWindowPage() {
         <div className="px-5 py-2 bg-[var(--surface-alt)] border-b border-[var(--border)] flex items-center gap-3 overflow-x-auto scrollbar-none shrink-0">
           <span className="text-[10px] uppercase font-bold tracking-wider text-[var(--muted)] shrink-0">Grounding Docs:</span>
           <div className="flex items-center gap-2">
-            {uploadedDocs.map((doc: any) => (
+            {uploadedDocs.map((doc: DocumentItem) => (
               <div key={doc.id} className="px-2.5 py-1 bg-slate-900/60 border border-slate-800 text-[var(--foreground)] text-[10px] rounded-lg font-medium flex items-center gap-1.5 shadow-sm">
                 <span className="max-w-[150px] truncate">{doc.filename}</span>
                 <span className="text-[8px] text-[var(--muted)] font-mono">({((doc.size_bytes || doc.file_size || 1024) / 1024).toFixed(1)} KB)</span>
@@ -511,7 +524,7 @@ export default function ChatWindowPage() {
                         "Capstone Multi-Tenant pipeline"
                       ].map((title, idx) => {
                         const chNum = idx + 1;
-                        const isCompleted = courseProgress.completed_chapters?.includes(chNum);
+                        const isCompleted = courseProgress.completed_chapters?.includes(chNum) || courseProgress.completed_chapters?.includes(String(chNum));
                         return (
                           <div key={idx} className="flex justify-between items-center py-2 px-3 hover:bg-slate-50/50 rounded-lg border border-transparent transition">
                             <span className="text-xs font-semibold text-[var(--foreground)] flex gap-2">
@@ -670,7 +683,7 @@ export default function ChatWindowPage() {
                 <span className="font-bold text-xs text-amber-700 uppercase tracking-wider">Human-in-the-Loop Confirmation Required</span>
               </div>
               <p className="text-sm text-slate-800 font-semibold leading-relaxed">
-                {activeInterrupt.warning || 'A destructive action is requested. Please confirm if you wish to proceed.'}
+                {String(activeInterrupt.warning || 'A destructive action is requested. Please confirm if you wish to proceed.')}
               </p>
               <div className="flex gap-2.5 mt-1">
                 <button
